@@ -60,7 +60,6 @@ jobs:
         run: |
           $GOOGLE_DRIVE_ID = "${{ secrets.GOOGLE_DRIVE_ID }}"
           if ($GOOGLE_DRIVE_ID -ne "") {
-            Write-Host "📥 Auto download from Google Drive..." -ForegroundColor Cyan
             gdown "https://drive.google.com/file/d/$GOOGLE_DRIVE_ID/view" -O "C:\Users\${{ env.VPS_USERNAME }}\Desktop\VPSBackup.zip" --fuzzy
             Expand-Archive -Path "C:\Users\${{ env.VPS_USERNAME }}\Desktop\VPSBackup.zip" -DestinationPath "C:\" -Force
             Remove-Item "C:\Users\${{ env.VPS_USERNAME }}\Desktop\VPSBackup.zip" -Force
@@ -206,27 +205,22 @@ jobs:
             if ($i % 30 -eq 0) {
               $mem = Get-Counter '\Memory\Available MBytes' | Select-Object -ExpandProperty CounterSamples | Select-Object -ExpandProperty CookedValue
               $memGB = [math]::Round($mem / 1024, 2)
-              Write-Host "[$i/360] 🟢 Running | RAM Free: $memGB GB" -ForegroundColor Green
+              Write-Host "[$i/360] 🟢 Running | RAM Free: $memGB GB" -ForegroundColor "Green"
             }
           }
 
       - name: ☁️ Auto Upload to Google Drive
         if: always()
         run: |
-          Write-Host "📤 Auto uploading to Google Drive..." -ForegroundColor Cyan
-          
           $GOOGLE_DRIVE_ID = "${{ secrets.GOOGLE_DRIVE_ID }}"
           if ($GOOGLE_DRIVE_ID -ne "") {
             $backupPath = "C:\Users\${{ env.VPS_USERNAME }}\Desktop\VPSBackup.zip"
             if (Test-Path $backupPath) { Remove-Item $backupPath -Force }
-            
             Compress-Archive -Path "C:\Users\${{ env.VPS_USERNAME }}\*" -DestinationPath $backupPath -Force
             if (Test-Path "C:\MinecraftServer") {
               Compress-Archive -Path "C:\MinecraftServer\*" -DestinationPath $backupPath -Update
             }
-            
             gdown upload $backupPath
-            Write-Host "✅ Backup uploaded to Google Drive!" -ForegroundColor Green
           }
 
       - name: 💾 Final Save to Cache
