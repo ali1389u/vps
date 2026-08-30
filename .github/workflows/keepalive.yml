@@ -1,3 +1,9 @@
+# ============================================================================
+#  🤖 VPS KEEPER BOT - Designed by aliakbar_u
+#  ============================================================================
+#  This bot keeps the VPS server alive by triggering it every 6 hours.
+#  ============================================================================
+
 name: 🤖 VPS Keeper Bot - Designed by aliakbar_u
 
 on:
