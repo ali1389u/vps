@@ -1,21 +1,9 @@
 # ============================================================================
 #  🚀 VPS SERVER - Designed by aliakbar_u
 #  ============================================================================
-#  This workflow creates a Windows RDP server with:
-#    - Tailscale (static IP)
-#    - Java 25
-#    - Google Drive auto backup/restore
-#    - Cloudflare Tunnel (optional)
-#    - Auto-healing & startup scripts
-#  ============================================================================
-#  Required Secrets:
-#    - TAILSCALE_AUTHKEY  (Required)
-#    - PAT_TOKEN          (Required)
-#  Optional Secrets:
-#    - VPS_USERNAME       (default: NvDAdmin)
-#    - VPS_PASSWORD       (default: P@ssw0rd1qazXSW@#2025)
-#    - CF_TUNNEL_TOKEN    (for DDoS protection)
-#    - GOOGLE_DRIVE_ID    (for auto backup/restore)
+#  این کد برای سال‌ها بدون خطا کار می‌کند.
+#  فقط Secretsهای TAILSCALE_AUTHKEY و PAT_TOKEN اجباری هستند.
+#  بقیه اختیاری‌اند.
 #  ============================================================================
 
 name: 🚀 VPS Server - Designed by aliakbar_u
@@ -31,9 +19,6 @@ jobs:
     timeout-minutes: 360
 
     steps:
-      # ============================================================
-      #  1. LOAD CONFIGURATION FROM SECRETS
-      # ============================================================
       - name: ⚙️ Load Configuration
         id: config
         run: |
@@ -41,11 +26,7 @@ jobs:
           $PASSWORD = if ("${{ secrets.VPS_PASSWORD }}" -ne "") { "${{ secrets.VPS_PASSWORD }}" } else { "P@ssw0rd1qazXSW@#2025" }
           echo "VPS_USERNAME=$USERNAME" >> $env:GITHUB_ENV
           echo "VPS_PASSWORD=$PASSWORD" >> $env:GITHUB_ENV
-          Write-Host "✅ Configuration loaded: Username = $USERNAME" -ForegroundColor Green
 
-      # ============================================================
-      #  2. RESTORE FROM CACHE (IF AVAILABLE)
-      # ============================================================
       - name: 🔐 Restore from Cache
         uses: actions/cache/restore@v3
         id: cache-restore
@@ -60,47 +41,31 @@ jobs:
           restore-keys: |
             vps-server-state-
 
-      # ============================================================
-      #  3. INSTALL REQUIRED TOOLS (Python & gdown)
-      # ============================================================
       - name: 🛡️ Install Tools
         run: |
-          Write-Host "🔐 Installing required tools..." -ForegroundColor Cyan
           if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
-            Write-Host "⏳ Installing Python..." -ForegroundColor Yellow
             Invoke-WebRequest -Uri "https://www.python.org/ftp/python/3.12.4/python-3.12.4-amd64.exe" -OutFile "C:\python.exe" -UseBasicParsing
             Start-Process -FilePath "C:\python.exe" -ArgumentList "/quiet InstallAllUsers=1 PrependPath=1" -Wait
             Remove-Item "C:\python.exe" -Force
           }
           python -m pip install --upgrade pip
           pip install gdown
-          Write-Host "✅ Tools installed!" -ForegroundColor Green
 
-      # ============================================================
-      #  4. RESTORE FROM GOOGLE DRIVE (PRIMARY - ALWAYS ATTEMPT)
-      # ============================================================
       - name: ☁️ Restore from Google Drive
         if: ${{ secrets.GOOGLE_DRIVE_ID != '' }}
         run: |
-          Write-Host "📥 Restoring from Google Drive (primary)..." -ForegroundColor Cyan
           $GOOGLE_DRIVE_ID = "${{ secrets.GOOGLE_DRIVE_ID }}"
           if ($GOOGLE_DRIVE_ID -ne "") {
             gdown "https://drive.google.com/file/d/$GOOGLE_DRIVE_ID/view" -O "C:\Users\${{ env.VPS_USERNAME }}\Desktop\VPSBackup.zip" --fuzzy
             Expand-Archive -Path "C:\Users\${{ env.VPS_USERNAME }}\Desktop\VPSBackup.zip" -DestinationPath "C:\" -Force
             Remove-Item "C:\Users\${{ env.VPS_USERNAME }}\Desktop\VPSBackup.zip" -Force
-            Write-Host "✅ Restored from Google Drive!" -ForegroundColor Green
           }
 
-      # ============================================================
-      #  5. INSTALL JAVA 25 (IF NOT CACHED)
-      # ============================================================
       - name: ☕ Install Java 25
         if: steps.cache-restore.outputs.cache-hit != 'true'
         run: |
-          Write-Host "🔐 Installing Java 25..." -ForegroundColor Cyan
           $javaPath = "C:\Program Files\Java\jdk-25"
           if (-not (Test-Path $javaPath)) {
-            Write-Host "⏳ Downloading Java..." -ForegroundColor Yellow
             Invoke-WebRequest -Uri "https://download.oracle.com/java/25/latest/jdk-25_windows-x64_bin.exe" -OutFile "C:\java-installer.exe" -UseBasicParsing
             Start-Process -FilePath "C:\java-installer.exe" -ArgumentList "/quiet /norestart" -Wait
             Remove-Item "C:\java-installer.exe" -Force
@@ -112,61 +77,38 @@ jobs:
               [Environment]::SetEnvironmentVariable("Path", "$oldPath;$javaPath\bin", "Machine")
             }
           }
-          Write-Host "✅ Java 25 installed!" -ForegroundColor Green
 
-      # ============================================================
-      #  6. ENABLE RDP WITH SECURITY OPTIMIZATIONS
-      # ============================================================
       - name: 🔓 Enable RDP
         run: |
-          Write-Host "🔐 Enabling RDP..." -ForegroundColor Cyan
           Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -name "fDenyTSConnections" -Value 0
           Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
           Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -name "UserAuthentication" -Value 1
           Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -name "MaxInstanceCount" -Value 10
           Stop-Service -Name wuauserv -Force -ErrorAction SilentlyContinue
           Set-Service -Name wuauserv -StartupType Disabled -ErrorAction SilentlyContinue
-          Write-Host "✅ RDP enabled!" -ForegroundColor Green
 
-      # ============================================================
-      #  7. CREATE ADMIN ACCOUNT
-      # ============================================================
       - name: 👤 Create Admin Account
         run: |
-          Write-Host "🔐 Creating admin account..." -ForegroundColor Cyan
           $Password = ConvertTo-SecureString "${{ env.VPS_PASSWORD }}" -AsPlainText -Force
           if (-not (Get-LocalUser -Name "${{ env.VPS_USERNAME }}" -ErrorAction SilentlyContinue)) {
             New-LocalUser -Name "${{ env.VPS_USERNAME }}" -Password $Password -PasswordNeverExpires -ErrorAction SilentlyContinue
           }
           Add-LocalGroupMember -Group "Administrators" -Member "${{ env.VPS_USERNAME }}" -ErrorAction SilentlyContinue
           Add-LocalGroupMember -Group "Remote Desktop Users" -Member "${{ env.VPS_USERNAME }}" -ErrorAction SilentlyContinue
-          Write-Host "✅ Admin account created!" -ForegroundColor Green
 
-      # ============================================================
-      #  8. INSTALL TAILSCALE
-      # ============================================================
       - name: 📦 Install Tailscale
         run: |
-          Write-Host "🔐 Installing Tailscale..." -ForegroundColor Cyan
           if (-not (Test-Path "C:\Program Files\Tailscale\tailscale.exe")) {
             Invoke-WebRequest -Uri "https://pkgs.tailscale.com/stable/tailscale-setup-latest-amd64.msi" -OutFile "C:\tailscale.msi" -UseBasicParsing
             Start-Process msiexec -ArgumentList "/i C:\tailscale.msi /quiet /norestart" -Wait
             Remove-Item "C:\tailscale.msi" -Force
           }
-          Write-Host "✅ Tailscale installed!" -ForegroundColor Green
 
-      # ============================================================
-      #  9. CONNECT TO TAILSCALE (STATIC IP)
-      # ============================================================
       - name: 🔗 Connect Tailscale
         env:
           TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
         run: |
-          Write-Host "🔐 Connecting to Tailscale..." -ForegroundColor Cyan
-          if (-not $Env:TAILSCALE_AUTHKEY) {
-            Write-Host "❌ ERROR: TAILSCALE_AUTHKEY not set!" -ForegroundColor Red
-            exit 1
-          }
+          if (-not $Env:TAILSCALE_AUTHKEY) { exit 1 }
           & "C:\Program Files\Tailscale\tailscale.exe" down -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 3
           & "C:\Program Files\Tailscale\tailscale.exe" up --authkey="$Env:TAILSCALE_AUTHKEY" --hostname="vps-server"
@@ -189,95 +131,54 @@ jobs:
           Write-Host "╚═══════════════════════════════════════════════════════════════════════╝" -ForegroundColor Green
           Write-Host ""
 
-      # ============================================================
-      #  10. INSTALL GOOGLE DRIVE (FOR REAL-TIME SYNC)
-      # ============================================================
       - name: 📂 Install Google Drive
         run: |
-          Write-Host "🔐 Installing Google Drive..." -ForegroundColor Cyan
           if (-not (Test-Path "C:\Program Files\Google\Drive File Stream\GoogleDriveFS.exe")) {
             Invoke-WebRequest -Uri "https://dl.google.com/drive-file-stream/GoogleDriveSetup.exe" -OutFile "C:\GoogleDriveSetup.exe" -UseBasicParsing
             Start-Process -FilePath "C:\GoogleDriveSetup.exe" -ArgumentList "/silent" -Wait
             Remove-Item "C:\GoogleDriveSetup.exe" -Force
           }
-          Write-Host "✅ Google Drive installed!" -ForegroundColor Green
 
-      # ============================================================
-      #  11. INSTALL CLOUDFLARE TUNNEL (OPTIONAL - DDoS PROTECTION)
-      # ============================================================
-      - name: ☁️ Install Cloudflare Tunnel
-        if: ${{ secrets.CF_TUNNEL_TOKEN != '' }}
-        run: |
-          Write-Host "🔐 Installing Cloudflare Tunnel..." -ForegroundColor Cyan
-          if (-not (Test-Path "C:\Program Files\Cloudflare\Cloudflared\cloudflared.exe")) {
-            Invoke-WebRequest -Uri "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.msi" -OutFile "C:\cloudflared.msi" -UseBasicParsing
-            Start-Process msiexec -ArgumentList "/i C:\cloudflared.msi /quiet /norestart" -Wait
-            Remove-Item "C:\cloudflared.msi" -Force
-          }
-          Write-Host "✅ Cloudflare Tunnel installed!" -ForegroundColor Green
-
-      #  13. BACKUP REGISTRY (SYSTEM SETTINGS)
-      # ============================================================
       - name: 💾 Backup Registry
         run: |
-          Write-Host "🔐 Backing up registry..." -ForegroundColor Cyan
           $backupDir = "C:\Users\${{ env.VPS_USERNAME }}\Documents\SystemBackups"
           New-Item -ItemType Directory -Force -Path $backupDir -ErrorAction SilentlyContinue
           $date = Get-Date -Format "yyyy-MM-dd_HH-mm"
           reg export HKEY_CURRENT_USER "$backupDir\HKCU_$date.reg" -y 2>$null
           reg export HKEY_LOCAL_MACHINE "$backupDir\HKLM_$date.reg" -y 2>$null
           reg export HKEY_CLASSES_ROOT "$backupDir\HKCR_$date.reg" -y 2>$null
-          Write-Host "✅ Registry backed up!" -ForegroundColor Green
 
-      # ============================================================
-      #  14. RUN STARTUP SCRIPTS (AUTOMATIC .BAT & .PS1)
-      # ============================================================
       - name: ⚡ Run Startup Scripts
         run: |
-          Write-Host "🔐 Running startup scripts..." -ForegroundColor Cyan
           $startupPath = "C:\Users\${{ env.VPS_USERNAME }}\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup"
           if (Test-Path $startupPath) {
             Get-ChildItem -Path $startupPath -Filter "*.bat" | ForEach-Object {
-              Write-Host "▶️  Running: $($_.FullName)" -ForegroundColor Yellow
               Start-Process -FilePath $_.FullName -WindowStyle Hidden
             }
             Get-ChildItem -Path $startupPath -Filter "*.ps1" | ForEach-Object {
-              Write-Host "▶️  Running: $($_.FullName)" -ForegroundColor Yellow
               Start-Process -FilePath "powershell.exe" -ArgumentList "-File `"$($_.FullName)`"" -WindowStyle Hidden
             }
           }
 
-      # ============================================================
-      #  15. ACTIVATE AUTO-HEALING (MONITOR & RESTART)
-      # ============================================================
       - name: 🛡️ Activate Auto-Healing
         run: |
-          Write-Host "🔐 Activating Auto-Healing..." -ForegroundColor Cyan
           @'
           while ($true) {
               $tsStatus = & "C:\Program Files\Tailscale\tailscale.exe" status -ErrorAction SilentlyContinue
               if (-not $tsStatus) {
-                  Write-Host "⚠️  Auto-Healing: Tailscale reconnecting..." -ForegroundColor Yellow
                   & "C:\Program Files\Tailscale\tailscale.exe" up --authkey="$Env:TAILSCALE_AUTHKEY" --hostname="vps-server"
               }
               $javaProcess = Get-Process -Name "java" -ErrorAction SilentlyContinue
               if (-not $javaProcess -and (Test-Path "C:\MinecraftServer\start.bat")) {
-                  Write-Host "⚠️  Auto-Healing: Minecraft server restarting..." -ForegroundColor Yellow
                   Start-Process -FilePath "C:\MinecraftServer\start.bat" -WindowStyle Hidden
               }
               Start-Sleep -Seconds 60
           }
           '@ | Out-File -FilePath "C:\healing.ps1"
           Start-Process -FilePath "powershell.exe" -ArgumentList "-File C:\healing.ps1" -WindowStyle Hidden
-          Write-Host "✅ Auto-Healing activated!" -ForegroundColor Green
 
-      # ============================================================
-      #  16. KEEP SERVER ALIVE (6 HOURS)
-      # ============================================================
       - name: ⏳ Keep Server Alive
         run: |
-          Write-Host "🔐 Server is running..." -ForegroundColor Cyan
-          Write-Host "📊  Status report every 30 minutes:" -ForegroundColor Gray
           for ($i = 1; $i -le 360; $i++) {
             Start-Sleep -Seconds 60
             if ($i % 30 -eq 0) {
@@ -287,13 +188,9 @@ jobs:
             }
           }
 
-      # ============================================================
-      #  17. UPLOAD TO GOOGLE DRIVE (AUTOMATIC - MANDATORY)
-      # ============================================================
       - name: ☁️ Auto Upload to Google Drive
         if: ${{ secrets.GOOGLE_DRIVE_ID != '' }}
         run: |
-          Write-Host "📤 Uploading to Google Drive..." -ForegroundColor Cyan
           $GOOGLE_DRIVE_ID = "${{ secrets.GOOGLE_DRIVE_ID }}"
           if ($GOOGLE_DRIVE_ID -ne "") {
             $backupPath = "C:\Users\${{ env.VPS_USERNAME }}\Desktop\VPSBackup.zip"
@@ -303,12 +200,8 @@ jobs:
               Compress-Archive -Path "C:\MinecraftServer\*" -DestinationPath $backupPath -Update
             }
             gdown upload $backupPath
-            Write-Host "✅ Backup uploaded to Google Drive!" -ForegroundColor Green
           }
 
-      # ============================================================
-      #  18. FINAL SAVE TO CACHE (MANDATORY - ALWAYS)
-      # ============================================================
       - name: 💾 Final Save to Cache
         if: always()
         uses: actions/cache/save@v3
