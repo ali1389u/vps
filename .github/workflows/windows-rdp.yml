@@ -216,19 +216,6 @@ jobs:
           }
           Write-Host "✅ Cloudflare Tunnel installed!" -ForegroundColor Green
 
-      # ============================================================
-      #  12. START CLOUDFLARE TUNNEL (OPTIONAL)
-      # ============================================================
-      - name: ☁️ Start Cloudflare Tunnel
-        if: ${{ secrets.CF_TUNNEL_TOKEN != '' }}
-        env:
-          CF_TUNNEL_TOKEN: ${{ secrets.CF_TUNNEL_TOKEN }}
-        run: |
-          Write-Host "🔐 Starting Cloudflare Tunnel..." -ForegroundColor Cyan
-          Start-Process -NoNewWindow -FilePath "C:\Program Files\Cloudflare\Cloudflared\cloudflared.exe" -ArgumentList "tunnel run --token $env:CF_TUNNEL_TOKEN"
-          Write-Host "✅ Cloudflare Tunnel running!" -ForegroundColor Green
-
-      # ============================================================
       #  13. BACKUP REGISTRY (SYSTEM SETTINGS)
       # ============================================================
       - name: 💾 Backup Registry
