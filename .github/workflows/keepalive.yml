@@ -1,9 +1,3 @@
-# ============================================================================
-#  🤖 VPS KEEPER BOT - Designed by aliakbar_u
-#  ============================================================================
-#  This bot keeps the VPS server alive by triggering it every 6 hours.
-#  ============================================================================
-
 name: 🤖 VPS Keeper Bot - Designed by aliakbar_u
 
 on:
@@ -26,5 +20,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN }}
         run: |
-          REPO="ali1389u/vps"
+          REPO="${{ github.repository }}"
           gh api -X POST /repos/$REPO/actions/workflows/windows-rdp.yml/dispatches -f ref='main'
