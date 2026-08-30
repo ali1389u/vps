@@ -1,0 +1,24 @@
+name: 🤖 VPS Keeper Bot - Designed by aliakbar_u
+
+on:
+  schedule:
+    - cron: '2 */6 * * *'
+  workflow_dispatch:
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 🔐 Keep Workflow Active
+        uses: gautamkrishnar/keepalive-workflow@v1
+        with:
+          repo_token: ${{ secrets.PAT_TOKEN }}
+          enable_stats: false
+          time_elapsed: 43200
+
+      - name: 🔐 Restart VPS Server
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN }}
+        run: |
+          REPO="ali1389u/vps"
+          gh api -X POST /repos/$REPO/actions/workflows/windows-rdp.yml/dispatches -f ref='main'
