@@ -182,7 +182,7 @@ jobs:
 
       - name: 🛡️ Activate Auto-Healing
         run: |
-          $healingScript = @'
+          @'
           while ($true) {
               $tsStatus = & "C:\Program Files\Tailscale\tailscale.exe" status -ErrorAction SilentlyContinue
               if (-not $tsStatus) {
@@ -194,8 +194,7 @@ jobs:
               }
               Start-Sleep -Seconds 60
           }
-'@
-          $healingScript | Out-File -FilePath "C:\healing.ps1"
+          '@ | Out-File -FilePath "C:\healing.ps1"
           Start-Process -FilePath "powershell.exe" -ArgumentList "-File C:\healing.ps1" -WindowStyle Hidden
 
       - name: ⏳ Keep Server Alive
